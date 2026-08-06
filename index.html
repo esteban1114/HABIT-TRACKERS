@@ -1,0 +1,1205 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>S.O.P — Sistema de Vida Integral</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+<style>
+  :root{
+    --bg:#000000; --paper:#121212; --paper2:#1B1B1B; --ink:#FFFFFF;
+    --muted:#A6A6A6; --muted2:#6E6E6E; --line:#2A2A2A;
+    --wood:#F0C550; --wood-deep:#C79A3A; --wood-soft:rgba(240,197,80,0.14);
+    --ok:#5FBF6E; --ok-soft:#12241A; --danger:#E5726B;
+    --coin:#F0C550;
+    --safe-top: env(safe-area-inset-top, 0px); --safe-bot: env(safe-area-inset-bottom, 0px);
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+  html,body{margin:0;padding:0; overscroll-behavior-y:none;}
+  body{ background:var(--bg); color:var(--ink); font-family:'Inter',sans-serif; -webkit-font-smoothing:antialiased; min-height:100vh; }
+  .font-display{font-family:'Fraunces',serif;} .font-mono{font-family:'IBM Plex Mono',monospace;}
+  button{font-family:inherit;}
+  #appRoot{ max-width:520px; margin:0 auto; min-height:100vh; position:relative; }
+
+  /* LOCK */
+  #lockScreen{ min-height:100vh; background:#000000; color:#FFFFFF; display:flex; flex-direction:column; align-items:center; justify-content:center; padding:32px 28px; text-align:center; }
+  #lockScreen .mark{ width:56px; height:56px; border-radius:16px; margin-bottom:20px; background:#F0C550; display:flex; align-items:center; justify-content:center; font-family:'Fraunces',serif; font-weight:700; font-size:26px; color:#000000; }
+  #lockScreen h1{ font-family:'Fraunces',serif; font-size:19px; margin:0 0 4px; font-weight:600;}
+  #lockScreen p{ font-size:13px; color:#9A9A9A; margin:0 0 28px; }
+  #pinInput{ width:220px; text-align:center; font-family:'IBM Plex Mono',monospace; font-size:22px; letter-spacing:8px; padding:14px 10px; border-radius:12px; border:1.5px solid #2A2A2A; background:#121212; color:#FFFFFF; outline:none; margin-bottom:16px; }
+  #pinInput:focus{ border-color:#F0C550; }
+  #pinInput.shake{ animation: shake .35s; border-color:#E5726B; }
+  @keyframes shake{ 0%,100%{transform:translateX(0);} 25%{transform:translateX(-8px);} 75%{transform:translateX(8px);} }
+  #unlockBtn{ background:#F0C550; color:#000000; border:none; padding:12px 30px; border-radius:12px; font-weight:700; font-size:14px; cursor:pointer; }
+  #lockError{ color:#E5726B; font-size:12px; margin-top:12px; height:14px; }
+
+  /* TOPBAR */
+  #topbar{ position:sticky; top:0; z-index:50; padding:calc(10px + var(--safe-top)) 10px 10px; background:rgba(0,0,0,0.92); backdrop-filter:blur(10px); border-bottom:1px solid var(--line); display:flex; align-items:center; gap:6px; }
+  .icon-btn{ width:36px; height:36px; border-radius:11px; border:1px solid var(--line); background:var(--paper); color:var(--ink); display:flex; align-items:center; justify-content:center; font-size:15px; cursor:pointer; flex:none; }
+  .icon-btn:active{ transform:scale(0.94); }
+  .icon-btn.ghost{ opacity:0; pointer-events:none; }
+  #topTitle{ flex:1; font-size:13px; font-weight:600; text-align:center; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; padding:0 2px;}
+
+  #screenContainer{ position:relative; padding:18px 16px calc(40px + var(--safe-bot)); min-height:70vh; }
+  .screen{ animation: slideIn .28s ease; }
+  @keyframes slideIn{ from{opacity:0; transform:translateX(14px);} to{opacity:1; transform:translateX(0);} }
+
+  /* HOME */
+  .home-date{ font-size:12px; color:var(--muted); font-family:'IBM Plex Mono',monospace; margin-bottom:14px; text-transform:capitalize; }
+  .ring-card{ background:var(--paper); border:1px solid var(--line); border-radius:20px; padding:22px; display:flex; align-items:center; gap:18px; margin-bottom:22px; }
+  .ring-wrap{ position:relative; width:100px; height:100px; flex:none; }
+  .ring-wrap svg, .mini-ring svg{ transform:rotate(-90deg); }
+  .ring-center{ position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; }
+  .ring-center .num{ font-family:'Fraunces',serif; font-size:23px; font-weight:600; line-height:1;}
+  .ring-center .cap{ font-size:9.5px; color:var(--muted); margin-top:2px; letter-spacing:.06em; text-transform:uppercase;}
+  .ring-side h2{ font-family:'Fraunces',serif; font-size:16px; margin:0 0 6px; font-weight:600; }
+  .ring-side p{ margin:0; font-size:12px; color:var(--muted); line-height:1.5; }
+
+  .section-label{ font-size:11px; text-transform:uppercase; letter-spacing:.09em; color:var(--muted); font-weight:700; margin:4px 0 12px; }
+
+  /* STATS GRID */
+  .stat-grid{ display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:22px; }
+  .stat-card{ background:var(--paper); border:1px solid var(--line); border-radius:14px; padding:13px 14px; }
+  .stat-card .v{ font-family:'IBM Plex Mono',monospace; font-size:20px; font-weight:600; color:var(--wood); line-height:1; }
+  .stat-card .l{ font-size:10.5px; color:var(--muted); margin-top:5px; line-height:1.3; }
+  .stat-card.wide{ grid-column:1 / -1; display:flex; align-items:center; justify-content:space-between; }
+  .stat-card.wide .v{ font-size:15px; color:var(--ink); }
+  .stat-card.wide .chev{ color:var(--muted2); font-size:16px; flex:none; }
+
+  /* WEEK / HISTORY CHART */
+  .week-card{ background:var(--paper); border:1px solid var(--line); border-radius:16px; padding:16px; margin-bottom:22px; }
+  .week-card .hd{ display:flex; justify-content:space-between; align-items:baseline; margin-bottom:12px; }
+  .week-card .hd .t{ font-size:12.5px; font-weight:700; }
+  .week-card .hd .avg{ font-family:'IBM Plex Mono',monospace; font-size:11px; color:var(--muted); }
+  .period-tabs{ display:flex; gap:6px; margin-bottom:14px; }
+  .ptab{ flex:1; background:var(--paper2); border:1px solid var(--line); color:var(--muted); font-size:10.5px; font-weight:600; padding:6px 4px; border-radius:8px; cursor:pointer; text-align:center; }
+  .ptab.active{ background:#F0C550; color:#000000; border-color:#F0C550; }
+  .ptab:active{ transform:scale(0.96); }
+  .week-strip{ display:flex; gap:5px; align-items:flex-end; height:72px; }
+  .day-col{ flex:1; min-width:0; display:flex; flex-direction:column; align-items:center; gap:5px; height:100%; justify-content:flex-end;}
+  .day-col .lbl{ font-size:8.5px; color:var(--muted); font-family:'IBM Plex Mono',monospace; white-space:nowrap; }
+  .day-bar-track{ width:100%; flex:1; background:var(--paper2); border-radius:5px; display:flex; align-items:flex-end; overflow:hidden; }
+  .day-bar-fill{ width:100%; background:var(--wood); border-radius:5px 5px 0 0; transition:height .3s ease; min-height:2px; }
+  .day-col.today .day-bar-fill{ background:var(--ok); }
+  .day-col.today .lbl{ color:var(--ok); font-weight:700; }
+
+  .tl-bar-track{ height:4px; background:var(--paper2); border-radius:3px; overflow:hidden; margin-top:6px; }
+  .tl-bar-fill{ height:100%; background:var(--wood); border-radius:3px; }
+  .tl-card.done .tl-bar-fill{ background:var(--ok); }
+
+  /* TIMELINE */
+  .timeline{ position:relative; }
+  .tl-item{ display:flex; gap:12px; position:relative; padding-bottom:14px; cursor:pointer; }
+  .tl-item:last-child .tl-line{ display:none; }
+  .tl-node-col{ display:flex; flex-direction:column; align-items:center; flex:none; width:34px; }
+  .tl-node{ width:34px; height:34px; border-radius:50%; border:2px solid var(--line); background:var(--paper); display:flex; align-items:center; justify-content:center; font-family:'IBM Plex Mono',monospace; font-size:12px; font-weight:600; color:var(--muted); flex:none; z-index:1; }
+  .tl-node.done{ background:var(--ok); border-color:var(--ok); color:#0F0D0B; }
+  .tl-node.partial{ border-color:var(--wood); color:var(--wood); }
+  .tl-line{ width:2px; flex:1; background:var(--line); margin-top:2px; min-height:18px; }
+  .tl-line.done{ background:var(--ok); }
+  .tl-card{ flex:1; background:var(--paper); border:1px solid var(--line); border-radius:14px; padding:11px 13px; display:flex; align-items:center; gap:10px; }
+  .tl-card:active{ transform:scale(0.985); }
+  .tl-card .ic{ font-size:18px; flex:none; }
+  .tl-card .txt{ flex:1; min-width:0; }
+  .tl-card .name{ font-weight:600; font-size:13px; line-height:1.25; display:flex; align-items:center; gap:5px;}
+  .tl-card .modtag{ font-size:9px; background:var(--wood-soft); color:var(--wood); padding:1px 6px; border-radius:20px; font-weight:700; text-transform:uppercase; letter-spacing:.04em; }
+  .tl-card .sub{ font-size:10.5px; color:var(--muted); margin-top:1px;}
+  .tl-card .pct{ font-family:'IBM Plex Mono',monospace; font-size:12px; color:var(--wood); font-weight:600; flex:none; }
+  .tl-card.done .pct{ color:var(--ok); }
+
+  .footnote{ margin-top:20px; padding:14px 16px; border-radius:13px; background:var(--wood-soft); font-size:11.5px; color:var(--muted); line-height:1.55; }
+  .footnote b{ color:var(--ink); }
+
+  /* DETAIL HEADER */
+  .sys-header{ background:var(--paper); border:1px solid var(--line); border-radius:18px; padding:18px; margin-bottom:16px; }
+  .sys-header .eyebrow{ font-size:10.5px; text-transform:uppercase; letter-spacing:.09em; color:var(--wood); font-weight:700; margin-bottom:6px;}
+  .sys-header h2{ font-family:'Fraunces',serif; font-size:19px; margin:0 0 8px; font-weight:600; }
+  .sys-header .goal{ color:var(--muted); font-size:12.5px; line-height:1.5; margin:0 0 10px;}
+  .sys-header .trigger{ font-size:11.5px; background:var(--paper2); border-left:3px solid var(--wood); padding:8px 10px; border-radius:8px; margin-bottom:12px; color:var(--ink); }
+  .sys-header .trigger b{ color:var(--wood); }
+  .sys-header .ring-row{ display:flex; align-items:center; gap:14px; }
+  .mini-ring{ position:relative; width:52px; height:52px; flex:none; }
+  .mini-ring .n{ position:absolute; inset:0; display:flex; align-items:center; justify-content:center; font-family:'IBM Plex Mono',monospace; font-weight:600; font-size:11.5px; }
+  .sys-header .ring-row .lbl{ font-size:11px; color:var(--muted); }
+  .sys-header .ring-row .lbl b{ display:block; color:var(--ink); font-size:13px; }
+
+  .btn-row{ display:flex; gap:8px; margin-bottom:18px; }
+  .btn{ border:1px solid var(--line); background:var(--paper); color:var(--ink); padding:9px 14px; border-radius:11px; font-size:12px; cursor:pointer; font-weight:600; flex:1; text-align:center;}
+  .btn.ghost{ background:none; font-weight:500; color:var(--muted); }
+  .btn:active{ transform:scale(0.97); }
+
+  /* MODE PICKER */
+  .mode-picker{ margin-bottom:18px; }
+  .mode-picker .mp-label{ font-size:11.5px; font-weight:700; color:var(--ink); margin-bottom:2px; }
+  .mode-picker .mp-hint{ font-size:10.5px; color:var(--muted); margin-bottom:10px; line-height:1.4;}
+  .mode-chips{ display:flex; flex-wrap:wrap; gap:8px; }
+  .mode-chip{ display:flex; align-items:center; gap:6px; background:var(--paper); border:1.5px solid var(--line); border-radius:30px; padding:8px 13px; cursor:pointer; transition:all .15s ease; }
+  .mode-chip:active{ transform:scale(0.95); }
+  .mode-chip .ic{ font-size:14px; }
+  .mode-chip .t{ font-size:12px; font-weight:600; }
+  .mode-chip .badge{ font-size:10px; color:var(--muted); }
+  .mode-chip.selected{ background:var(--wood-soft); border-color:var(--wood); box-shadow:0 0 0 3px rgba(240,197,80,0.16); }
+  .mode-chip.selected .badge{ color:var(--wood); }
+  .mode-tag{ display:flex; align-items:center; gap:6px; background:var(--ok-soft); border:1.5px solid var(--ok); border-radius:30px; padding:7px 13px; }
+  .mode-tag .ic{ font-size:14px; }
+  .mode-tag .t{ font-size:12px; font-weight:600; color:var(--ink); }
+  .link-btn{ background:none; border:none; color:var(--wood); font-size:11.5px; text-decoration:underline; cursor:pointer; padding:8px 0 0; display:inline-block; }
+  .confirm-btn{ width:100%; margin-top:12px; background:var(--wood); color:#000000; border:none; font-weight:700; }
+  .confirm-btn.disabled{ background:var(--paper2); color:var(--muted); }
+  .confirm-warn{ font-size:11px; color:var(--danger); margin-top:6px; }
+  .locked-note{ font-size:10.5px; color:var(--ok); margin-bottom:8px; display:flex; align-items:center; gap:5px; }
+  .empty-modules{ border:1.5px dashed var(--line); border-radius:13px; padding:18px; text-align:center; font-size:12px; color:var(--muted); margin-bottom:16px; }
+
+  .sec-block{ margin-bottom:16px; }
+  .sec-title{ display:flex; align-items:center; justify-content:space-between; margin-bottom:8px; padding:0 2px;}
+  .sec-title .t{ font-size:12px; font-weight:700; color:var(--wood); text-transform:uppercase; letter-spacing:.06em; }
+  .sec-title .c{ font-family:'IBM Plex Mono',monospace; font-size:10.5px; color:var(--muted); }
+
+  .phase{ background:var(--paper); border:1px solid var(--line); border-radius:12px; padding:10px 12px; margin-bottom:6px; display:flex; align-items:center; gap:10px; cursor:pointer; }
+  .phase:active{ transform:scale(0.985); }
+  .phase.on{ background:var(--ok-soft); border-color:var(--ok); }
+  .phase .box{ width:20px; height:20px; border-radius:6px; border:2px solid var(--muted2); flex:none; display:flex; align-items:center; justify-content:center; color:#fff; font-size:11px; }
+  .phase.on .box{ background:var(--ok); border-color:var(--ok); }
+  .phase .name{ font-size:12.5px; flex:1; line-height:1.32; }
+  .phase.on .name{ color:var(--muted); text-decoration:line-through; text-decoration-color:var(--muted2); }
+
+  .result-card{ margin-top:8px; padding:14px 16px; border-radius:13px; background:var(--paper2); border:1px dashed var(--line); font-size:11.5px; color:var(--muted); line-height:1.6; }
+  .result-card b{ color:var(--wood); display:block; margin-bottom:4px; font-size:10.5px; text-transform:uppercase; letter-spacing:.06em;}
+
+  /* COIN TOAST */
+  .coin-toast{ position:fixed; top:calc(64px + var(--safe-top)); left:50%; transform:translate(-50%,10px); background:#000000; border:1px solid var(--coin); color:var(--coin); padding:8px 16px; border-radius:20px; font-family:'IBM Plex Mono',monospace; font-weight:700; font-size:13px; opacity:0; transition:all .25s ease; z-index:200; pointer-events:none; }
+  .coin-toast.show{ opacity:1; transform:translate(-50%,0); }
+  .coin-toast.neg{ border-color:var(--muted2); color:var(--muted); }
+
+  /* WALLET */
+  .wallet-hero{ background:var(--paper); border:1px solid var(--line); border-radius:20px; padding:26px 22px; text-align:center; margin-bottom:20px; }
+  .wallet-hero .coin-num{ font-family:'Fraunces',serif; font-size:40px; font-weight:700; color:var(--coin); line-height:1; }
+  .wallet-hero .coin-lbl{ font-size:11px; color:var(--muted); text-transform:uppercase; letter-spacing:.08em; margin-top:6px; }
+
+  .reward-grid{ display:flex; flex-direction:column; gap:10px; margin-bottom:20px; }
+  .reward-card{ display:flex; align-items:center; gap:12px; background:var(--paper); border:1px solid var(--line); border-radius:14px; padding:12px 14px; }
+  .reward-card .ic{ font-size:22px; flex:none; }
+  .reward-card .txt{ flex:1; min-width:0; }
+  .reward-card .t{ font-weight:600; font-size:13px; }
+  .reward-card .cost{ font-size:11px; color:var(--coin); font-family:'IBM Plex Mono',monospace; margin-top:2px; }
+  .reward-card .buy-btn{ background:#F0C550; color:#000000; border:none; padding:8px 14px; border-radius:10px; font-size:11.5px; font-weight:700; cursor:pointer; flex:none; }
+  .reward-card .buy-btn:disabled{ background:var(--paper2); color:var(--muted2); }
+  .reward-card .del-btn{ background:none; border:none; color:var(--muted2); font-size:14px; cursor:pointer; flex:none; padding:4px; }
+
+  .add-reward-card{ background:var(--paper); border:1px dashed var(--line); border-radius:14px; padding:14px; margin-bottom:20px; }
+  .add-reward-card h3{ font-size:12.5px; margin:0 0 10px; font-weight:700; }
+  .add-reward-row{ display:flex; gap:8px; }
+  .add-reward-row input{ background:var(--paper2); border:1px solid var(--line); color:var(--ink); border-radius:9px; padding:9px 10px; font-size:12.5px; font-family:'Inter',sans-serif; outline:none; }
+  .add-reward-row input#newRewardTitle{ flex:1; min-width:0; }
+  .add-reward-row input#newRewardCost{ width:64px; font-family:'IBM Plex Mono',monospace; }
+  .add-reward-row button{ background:#F0C550; color:#000000; border:none; border-radius:9px; padding:0 14px; font-size:12px; font-weight:700; cursor:pointer; flex:none; }
+
+  .purchase-log{ font-size:11.5px; color:var(--muted); }
+  .purchase-log .row{ display:flex; justify-content:space-between; padding:7px 0; border-bottom:1px solid var(--line); }
+  .purchase-log .row:last-child{ border-bottom:none; }
+
+  /* BACKUP VIEW */
+  .backup-card{ background:var(--paper); border:1px solid var(--line); border-radius:16px; padding:16px; margin-bottom:16px; }
+  .backup-card h3{ font-family:'Fraunces',serif; font-size:14.5px; margin:0 0 6px; font-weight:600; }
+  .backup-card p{ font-size:11.5px; color:var(--muted); line-height:1.55; margin:0 0 10px; }
+  .backup-ta{ width:100%; min-height:100px; background:var(--paper2); border:1px solid var(--line); border-radius:10px; color:var(--muted); font-family:'IBM Plex Mono',monospace; font-size:10px; padding:10px; resize:vertical; margin-bottom:10px; }
+  #importMsg{ font-size:11px; color:var(--wood); margin-top:8px; min-height:14px; }
+</style>
+</head>
+<body>
+<div id="appRoot">
+  <div id="lockScreen">
+    <div class="mark">S</div>
+    <h1>Sistema de Vida Integral</h1>
+    <p>Introduce tu PIN para continuar</p>
+    <input id="pinInput" type="password" inputmode="text" maxlength="6" autocomplete="off">
+    <div id="lockError"></div>
+    <button id="unlockBtn" onclick="tryUnlock()">Entrar</button>
+  </div>
+
+  <div id="appShell" style="display:none;">
+    <div id="topbar">
+      <button class="icon-btn" id="backBtn" onclick="goBack()">‹</button>
+      <div id="topTitle">Panel principal</div>
+      <button class="icon-btn" onclick="showWallet()" title="Monedero">🪙</button>
+      <button class="icon-btn" onclick="showBackup()" title="Respaldo">💾</button>
+      <button class="icon-btn" onclick="showHome()" title="Inicio">🏠</button>
+    </div>
+    <div id="screenContainer"></div>
+  </div>
+</div>
+
+<script>
+const PIN = "e0189";
+
+/* ============ SINCRONIZACIÓN EN LA NUBE (Firebase) ============
+   1) Crea un proyecto gratis en https://console.firebase.google.com
+   2) Activa "Realtime Database" (modo prueba está bien para empezar)
+   3) Ve a ⚙️ Configuración del proyecto → tus apps → "</>" (Web) → registra la app
+   4) Copia los valores que te da Firebase y pégalos aquí abajo, reemplazando
+      los que dicen "TU_...". Si dejas "TU_API_KEY" tal cual, la app sigue
+      funcionando 100% normal, solo que guardando únicamente en este dispositivo. */
+const FIREBASE_CONFIG = {
+  apiKey: "AIzaSyCVBXzmOKI4Nhqyv4VMTHxWRw7DiBeuZR0",
+  authDomain: "habit-tracket-49f34.firebaseapp.com",
+  databaseURL: "https://habit-tracket-49f34-default-rtdb.firebaseio.com",
+  projectId: "habit-tracket-49f34",
+};
+
+let cloudEnabled = false;
+let cloudRef = null;
+let pushTimer = null;
+
+function initCloud(){
+  try{
+    if(!FIREBASE_CONFIG.apiKey || FIREBASE_CONFIG.apiKey.indexOf('TU_')===0) return;
+    firebase.initializeApp(FIREBASE_CONFIG);
+    const safePin = PIN.replace(/[.#$\[\]\/]/g, '_');
+    cloudRef = firebase.database().ref('sop_data/' + safePin);
+    cloudEnabled = true;
+  }catch(e){ cloudEnabled = false; }
+}
+function collectAllLocal(){
+  const out = {};
+  for(let i=0;i<localStorage.length;i++){
+    const k = localStorage.key(i);
+    if(k && k.indexOf('sop_')===0) out[k] = localStorage.getItem(k);
+  }
+  return out;
+}
+async function pullFromCloud(){
+  if(!cloudEnabled) return;
+  try{
+    const snap = await cloudRef.once('value');
+    const remote = snap.val();
+    if(remote){
+      Object.keys(remote).forEach(k=>{ if(k.indexOf('sop_')===0) localStorage.setItem(k, remote[k]); });
+    }
+  }catch(e){ /* sin conexión: seguimos con lo que haya local */ }
+}
+function pushToCloud(){
+  if(!cloudEnabled) return;
+  clearTimeout(pushTimer);
+  pushTimer = setTimeout(()=>{ try{ cloudRef.set(collectAllLocal()); }catch(e){} }, 600);
+}
+
+/* ============ DATA ============
+   Cada hábito es "fixed" (flujo único, se hace completo) o "modular"
+   (tiene pre/post fijos + módulos opcionales: eliges cuáles haces hoy
+   y solo esos se habilitan y se contabilizan). */
+const HABITS = [
+{id:"h00", icon:"🌅", name:"Levantarme temprano", mode:"fixed",
+ goal:"Comenzar el día con intención, antes de que el día empiece a decidir por mí.",
+ trigger:"Suena la alarma → me levanto sin posponer, antes de tocar el celular.",
+ sections:[
+   {title:"Despertar", steps:["Sonar la alarma","Apagar la alarma sin posponer","Sentarme en la cama unos segundos","Bajar de la cama","Tender la cama","Ir al baño","Tomar un vaso de agua","Sentarme en el escritorio para comenzar el devocional"]}
+ ],
+ result:"Levantarme sin negociar con la pereza es la primera decisión disciplinada del día."},
+
+{id:"h01", icon:"📖", name:"Devocional con Dios", mode:"fixed",
+ goal:"Fortalecer mi relación con Dios de manera constante y establecer el fundamento espiritual de todo mi día.",
+ trigger:"Cuando termine de tomar agua y me siente en el escritorio, comienzo mi tiempo con Dios. No revisar el celular antes de terminar.",
+ sections:[
+   {title:"Preparación del entorno", steps:["Sentarme en el escritorio","Asegurarme de que el escritorio esté ordenado","Tener la Biblia al alcance de la mano","Tener el cuaderno del devocional listo","Tener un lapicero disponible","Tener una botella o vaso de agua cerca","Colocar el celular en modo \"No molestar\" o fuera de mi alcance","Evitar cualquier distracción durante el devocional","Adoptar una postura cómoda pero atenta","Recordar que este tiempo es una cita con Dios"]},
+   {title:"Inicio", steps:["Sentarme con calma","Respirar profundamente unos segundos","Hacer una oración breve pidiendo dirección y entendimiento","Recordar que el propósito es conocer a Dios, no terminar una tarea","Abrir la Biblia","Buscar el pasaje correspondiente al plan de lectura","Leer el título del pasaje","Identificar el contexto general antes de comenzar"]},
+   {title:"Lectura bíblica", steps:["Leer el primer versículo con atención","Continuar leyendo versículo por versículo","Evitar leer con prisa","Identificar palabras o frases que llamen mi atención","Subrayar o marcar los versículos importantes","Identificar quién habla y a quién se dirige el texto","Identificar qué enseña el pasaje acerca de Dios","Identificar qué enseña acerca del ser humano","Identificar si existe un mandato, promesa, advertencia o ejemplo","Terminar la lectura completa del pasaje"]},
+   {title:"Reflexión", steps:["Permanecer unos momentos en silencio","Pensar qué fue lo que más llamó mi atención","¿Qué me enseña este pasaje acerca de Dios?","¿Qué me enseña acerca de mi vida?","¿Qué debo cambiar?","¿Qué debo obedecer?","Pensar en una aplicación concreta para hoy"]},
+   {title:"Journal espiritual", steps:["Abrir el cuaderno","Escribir la fecha","Escribir el pasaje leído","Escribir el tema principal","Escribir la enseñanza más importante","Escribir cómo aplicaré esa enseñanza hoy","Escribir una decisión concreta para el día","Escribir una gratitud específica","Escribir una petición de oración","Escribir una persona por quien intercederé","Escribir una breve reflexión personal"]},
+   {title:"Tiempo de silencio", steps:["Cerrar el cuaderno","Permanecer unos minutos en silencio delante de Dios","Evitar pensar en el trabajo o responsabilidades del día","Permitir que la enseñanza permanezca en mi mente"]},
+   {title:"Preparación para la oración", steps:["Revisar mentalmente lo aprendido","Recordar la decisión práctica que tomaré hoy","Prepararme para comenzar el hábito de oración"]},
+   {title:"Cierre", steps:["Guardar cuidadosamente la Biblia","Guardar el cuaderno","Guardar el lapicero","Dejar el escritorio ordenado","Marcar el hábito como completado","Observar el porcentaje de avance","Continuar con el siguiente hábito: Oración"]}
+ ],
+ result:"El objetivo es desarrollar la identidad de un hombre que busca a Dios cada mañana y construye sobre ese fundamento todas las demás áreas de su vida."},
+
+{id:"h02", icon:"🙏", name:"Oración", mode:"fixed",
+ goal:"Desarrollar una vida de comunión constante con Dios, fortaleciendo mi dependencia de Él y cultivando una relación genuina.",
+ trigger:"Cuando cierre mi cuaderno del devocional, comenzaré inmediatamente mi tiempo de oración. Sin actividades intermedias.",
+ sections:[
+   {title:"Preparación del entorno", steps:["Permanecer en el mismo lugar donde hice el devocional","Mantener el celular fuera de mi alcance","Eliminar cualquier distracción visual o auditiva","Adoptar una postura de respeto y comodidad","Respirar profundamente unas cuantas veces","Recordar que estoy entrando a un tiempo de conversación con Dios","Evitar pensar en las tareas pendientes del día","Concentrar mi atención en Dios"]},
+   {title:"Inicio y gratitud", steps:["Cerrar los ojos si me ayuda a concentrarme","Hacer una pausa de unos segundos","Reconocer conscientemente que estoy delante de Dios","Agradecer por un nuevo día","Dar gracias por la vida","Dar gracias por la salud","Dar gracias por mi familia","Dar gracias por el trabajo","Dar gracias por la oportunidad de crecer","Dar gracias por las bendiciones recibidas"]},
+   {title:"Adoración", steps:["Reconocer quién es Dios","Alabar a Dios por Su carácter","Recordar Sus atributos: amor, justicia, misericordia, fidelidad, poder, sabiduría","Expresar con mis propias palabras mi admiración hacia Él"]},
+   {title:"Examen personal", steps:["Pedir que Dios examine mi corazón","Reconocer con humildad mis errores","Confesar los pecados de los que soy consciente","Pedir perdón con sinceridad","Agradecer por Su gracia y misericordia","Pedir un corazón dispuesto a obedecer"]},
+   {title:"Peticiones personales", steps:["Pedir sabiduría para las decisiones del día","Pedir dominio propio","Pedir disciplina","Pedir constancia","Pedir humildad","Pedir paciencia","Pedir fortaleza física","Pedir fortaleza mental","Pedir crecimiento espiritual","Pedir protección durante el día"]},
+   {title:"Intercesión", steps:["Orar por mis padres","Orar por mis hermanos","Orar por mi familia","Orar por mi iglesia","Orar por los pastores y líderes","Orar por mis amigos","Orar por los bomberos","Orar por las personas que serviré hoy","Orar por quienes estén pasando por dificultades","Orar por personas que aún no conocen a Dios"]},
+   {title:"Propósito y misión", steps:["Presentar mis estudios de Ingeniería Mecatrónica","Presentar mi proyecto de la máscara inteligente para bomberos","Presentar mi aprendizaje de inglés","Presentar mi formación en trading","Pedir sabiduría para administrar el dinero","Pedir que cada proyecto glorifique a Dios y ayude a otras personas"]},
+   {title:"Escucha y silencio", steps:["Permanecer unos minutos en silencio","Reflexionar sobre lo leído en el devocional","Permitir que mi mente permanezca tranquila delante de Dios","Evitar terminar la oración con prisa"]},
+   {title:"Compromiso y cierre", steps:["Recordar la aplicación práctica escrita en el devocional","Comprometerme a vivir esa enseñanza durante el día","Pedir ayuda para cumplirla","Terminar la oración en el nombre de Jesús","Abrir los ojos lentamente","Respirar profundamente","Marcar el hábito como completado","Continuar con el siguiente hábito"]}
+ ],
+ result:"La oración deja de ser un evento aislado para convertirse en una conversación constante que fortalece el dominio propio, la paz y el carácter cristiano."},
+
+{id:"h03", icon:"💪", name:"Ejercicio (calistenia)", mode:"modular",
+ goal:"Desarrollar un cuerpo fuerte, resistente y funcional para servir mejor a Dios y desempeñarme como bombero con excelencia.",
+ trigger:"Cuando termine mi oración, me pongo la ropa deportiva y comienzo el entrenamiento. Sin revisar el celular antes.",
+ pre:[
+   {title:"Preparación del entorno", steps:["Levantarme del escritorio","Guardar la Biblia y el cuaderno","Colocar el lapicero en su lugar","Cambiarme de ropa deportiva","Colocarme las zapatillas","Revisar que tenga suficiente espacio para entrenar","Preparar la botella de agua","Verificar que el lugar esté libre de obstáculos","Recordar el objetivo del entrenamiento del día","Iniciar un cronómetro o temporizador"]},
+   {title:"Activación física", steps:["Comenzar caminando unos segundos","Realizar respiraciones profundas","Movilizar cuello, hombros y codos","Movilizar muñecas y espalda","Movilizar cadera, rodillas y tobillos","Realizar movimientos suaves de todo el cuerpo"]},
+   {title:"Calentamiento", steps:["Caminar en el lugar","Realizar jumping jacks","Elevar las rodillas suavemente","Hacer talones a los glúteos","Realizar sentadillas lentas","Realizar inclinaciones del tronco"]}
+ ],
+ modules:[
+   {id:"dom", icon:"🧗", title:"Dominadas", steps:["Preparar la postura correcta","Realizar la primera serie","Descansar","Realizar la segunda serie","Descansar","Realizar la tercera serie"]},
+   {id:"fle", icon:"🤸", title:"Flexiones", steps:["Preparar la postura correcta","Realizar la primera serie","Descansar","Realizar la segunda serie","Descansar","Realizar la tercera serie"]},
+   {id:"fon", icon:"💺", title:"Fondos", steps:["Preparar la postura correcta","Realizar la primera serie","Descansar","Realizar la segunda serie","Descansar","Realizar la tercera serie"]},
+   {id:"sen", icon:"🏋️", title:"Sentadillas", steps:["Preparar la postura correcta","Realizar la primera serie","Descansar","Realizar la segunda serie","Descansar","Realizar la tercera serie"]},
+   {id:"abd", icon:"🔥", title:"Abdominales", steps:["Preparar la postura correcta","Realizar la primera serie","Descansar","Realizar la segunda serie","Descansar","Realizar la tercera serie"]}
+ ],
+ post:[
+   {title:"Hidratación", steps:["Tomar agua","Verificar cuánto he consumido","Guardar nuevamente la botella"]},
+   {title:"Registro del entrenamiento", steps:["Abrir el rastreador y registrar la duración","Registrar los ejercicios completados","Registrar observaciones (dolor, energía, progreso)"]},
+   {title:"Cierre del hábito", steps:["Recoger cualquier implemento utilizado","Dejar el espacio ordenado","Cambiarme de ropa si es necesario"]}
+ ],
+ result:"El entrenamiento deja de depender de la motivación. Cada día eliges qué ejercicios trabajar — lo importante es la constancia, no hacerlo todo siempre."},
+
+{id:"h04", icon:"💧", name:"Hidratación", mode:"fixed",
+ goal:"Mantener una hidratación adecuada durante todo el día para mejorar energía, concentración y recuperación.",
+ trigger:"Se activa en momentos fijos del día: al despertar, salir, almorzar, entrenar y dormir.",
+ sections:[
+   {title:"Preparación del entorno", steps:["Lavar la botella todas las noches","Llenar completamente la botella antes de dormir","Dejar la botella junto a la mochila o cerca de la puerta","Revisar que la botella esté cerrada correctamente","Llevar siempre la botella al salir de casa","Colocar la botella en un lugar visible mientras trabajo","Revisar durante el día que aún tenga agua disponible","Volver a llenarla cuando sea necesario"]},
+   {title:"Al despertar", steps:["Levantar la botella","Destaparla","Tomar agua lentamente","Volver a cerrar la botella","Colocarla nuevamente en un lugar visible"]},
+   {title:"Antes de salir de casa", steps:["Revisar que la botella esté llena","Guardarla dentro de la mochila o llevarla en la mano","Confirmar mentalmente que llevo mi agua"]},
+   {title:"Antes del almuerzo", steps:["Tomar agua unos minutos antes de comer"]},
+   {title:"Después del almuerzo", steps:["Esperar unos minutos","Volver a tomar agua","Continuar con las actividades"]},
+   {title:"Al llegar a casa", steps:["Tomar algunos sorbos de agua","Revisar si la botella necesita ser rellenada"]},
+   {title:"Después del ejercicio", steps:["Beber agua lentamente","Esperar unos minutos","Volver a beber agua si es necesario"]},
+   {title:"Antes de dormir", steps:["Tomar los últimos sorbos del día","Lavar la botella","Llenarla nuevamente","Dejarla preparada para la mañana siguiente"]},
+   {title:"Registro", steps:["Abrir el rastreador de hábitos","Registrar que llevé la botella durante el día","Registrar si cumplí los momentos principales de hidratación","Confirmar que la botella quedó preparada para el día siguiente"]}
+ ],
+ result:"Cada transición importante del día actúa como recordatorio natural, hasta que tomar agua se vuelve completamente automático."},
+
+{id:"h05", icon:"🥗", name:"Alimentación saludable", mode:"fixed",
+ goal:"Alimentar mi cuerpo de manera inteligente para tener energía, favorecer el desarrollo muscular y cuidar mi salud a largo plazo.",
+ trigger:"Antes de cada comida (desayuno, almuerzo, cena) me detengo unos segundos antes de empezar a comer.",
+ sections:[
+   {title:"Preparación del entorno", steps:["Lavarme las manos","Servir únicamente la porción que voy a comer","Colocar un vaso con agua en la mesa","Evitar comer viendo TikTok o redes sociales","Si voy a usar el celular, que sea solo para podcast o contenido útil","Sentarme correctamente","Agradecer a Dios por los alimentos"]},
+   {title:"Antes de comer", steps:["Observar la comida","Verificar que incluya una fuente de proteína cuando sea posible","Verificar que tenga verduras o alimentos naturales","Tener el vaso de agua listo","Hacer una oración de gratitud"]},
+   {title:"Durante la comida", steps:["Comer despacio","Masticar bien cada bocado","Evitar comer con apuro","Disfrutar la comida sin ansiedad","Beber pequeños sorbos de agua si es necesario","Escuchar las señales de saciedad","Evitar repetir por impulso","Terminar únicamente cuando me sienta satisfecho, no excesivamente lleno"]},
+   {title:"Después de comer", steps:["Esperar unos minutos antes de decidir si realmente necesito más comida","Tomar un poco de agua","Llevar el plato al lavadero","Dejar limpio el espacio","Continuar con la siguiente actividad"]},
+   {title:"Manejo de antojos", steps:["Detenerme unos segundos","Preguntarme: ¿tengo hambre o solo quiero comer por emoción?","Tomar un vaso de agua y esperar unos minutos","Si el hambre continúa, elegir la mejor opción disponible","Si no tengo hambre real, volver a la actividad que estaba realizando"]},
+   {title:"Trabajo y post-entrenamiento", steps:["Llevar agua disponible durante el trabajo","Evitar saltarme comidas por estar ocupado","Comer con calma siempre que sea posible","Tomar agua y priorizar alimentos de recuperación tras entrenar"]},
+   {title:"Registro", steps:["Marcar el hábito como completado","Registrar si hice las tres comidas principales","Registrar si evité comer únicamente por ansiedad","Registrar si tomé agua durante las comidas"]}
+ ],
+ result:"Comer deja de ser una respuesta automática al estrés o al aburrimiento, y se convierte en una decisión consciente alineada con mis objetivos."},
+
+{id:"h06", icon:"📚", name:"Lectura (formación personal)", mode:"fixed",
+ goal:"Aprovechar el tiempo de traslado en bus para aprender de manera constante, en lugar de consumir contenido sin propósito.",
+ trigger:"Cuando me siente en el bus, saco inmediatamente mi libro antes de usar el celular.",
+ sections:[
+   {title:"Preparación del entorno", steps:["Tener el libro en la mochila desde la noche anterior","Verificar que el libro esté en buen estado","Llevar lapicero o resaltador","Llevar separadores de páginas","Sentarme en el bus","Guardar TikTok completamente","Colocar el celular en No molestar si voy leyendo"]},
+   {title:"Inicio", steps:["Sentarme cómodamente","Guardar el celular","Sacar el libro","Abrir donde quedó el separador","Revisar rápidamente la última página leída","Recordar qué estaba aprendiendo","Comenzar a leer"]},
+   {title:"Durante la lectura", steps:["Leer con calma","No acelerar por terminar páginas","Comprender cada idea","Subrayar conceptos importantes","Marcar frases interesantes","Identificar palabras nuevas","Marcar palabras desconocidas para buscarlas después","Mantener una postura cómoda","Evitar distraerme con el celular","Ignorar las notificaciones","Continuar leyendo"]},
+   {title:"Registro de la sesión", steps:["Marcar la página donde terminé","Colocar nuevamente el separador","Guardar el libro cuidadosamente","Registrar cuántas páginas leí","Registrar cuánto tiempo leí"]},
+   {title:"Al llegar al destino", steps:["Guardar el libro","Guardar el lapicero","Guardar el resaltador","Revisar que no deje nada en el asiento"]},
+   {title:"Organización de los libros", steps:["Tener un libro principal","No cambiar constantemente de libro","Terminar un libro antes de comenzar otro (salvo Biblia o libros técnicos)","Llevar siempre el mismo libro hasta terminarlo"]},
+   {title:"Registro del hábito", steps:["Abrir el Habit Tracker y marcar como completado","Registrar tiempo leído, páginas y capítulo","Registrar la enseñanza principal"]},
+   {title:"Cierre", steps:["Guardar correctamente el libro","Prepararlo nuevamente para el siguiente viaje"]}
+ ],
+ result:"Leer se convierte en parte natural de los desplazamientos diarios, aprovechando ~4 horas de transporte para crecer en lugar de perder el tiempo."},
+
+{id:"h07", icon:"📈", name:"Trading", mode:"modular",
+ goal:"Construir la identidad de un trader disciplinado que toma decisiones basadas en reglas y datos, no en emociones.",
+ trigger:"Al llegar el bloque de trading programado, abro inmediatamente la laptop. Sin YouTube ni redes antes.",
+ pre:[
+   {title:"Preparación del entorno", steps:["Encender la laptop y conectar el cargador","Preparar el escritorio y tener agua cerca","Cerrar pestañas que no sean de trading","Activar No molestar y abrir solo apps necesarias","Tener el cuaderno de trading y un lapicero listos"]},
+   {title:"Inicio", steps:["Sentarme correctamente y respirar profundamente","Recordar que hoy el objetivo es aprender, no ganar dinero","Abrir el documento de reglas de mi estrategia","Leer las reglas un par de minutos","Recordar qué voy a practicar hoy"]}
+ ],
+ modules:[
+   {id:"estudio", icon:"🎓", title:"Estudio de clases", steps:["Abrir la clase correspondiente y revisar dónde me quedé","Preparar el cuaderno y comenzar la reproducción","Escuchar atentamente y pausar en conceptos importantes","Escribir el concepto con mis propias palabras","Continuar hasta terminar el bloque de estudio"]},
+   {id:"backtest", icon:"📊", title:"Backtesting", steps:["Abrir el gráfico y seleccionar activo y temporalidad","Retroceder el gráfico y ocultar el futuro","Buscar una oportunidad válida y compararla con mis reglas","Marcar la entrada si cumple, definir stop loss y take profit","Simular la operación y registrar el resultado","Repetir el proceso durante toda la sesión"]},
+   {id:"journal", icon:"📝", title:"Journal", steps:["Registrar fecha, activo y temporalidad","Registrar tipo de entrada y riesgo","Registrar el resultado","Escribir por qué tomé esa operación","Escribir qué hice bien y qué debo mejorar","Escribir una lección aprendida"]}
+ ],
+ post:[
+   {title:"Revisión y sistema", steps:["Revisar las operaciones realizadas e identificar errores repetitivos","Comparar cada operación con las reglas","Actualizar el plan solo si hay una razón objetiva, nunca por emociones"]},
+   {title:"Cierre de la sesión", steps:["Guardar el journal y las capturas importantes","Cerrar TradingView y la clase","Ordenar el escritorio"]},
+   {title:"Registro del hábito", steps:["Abrir el Habit Tracker y marcar como completado","Registrar tiempo estudiado, backtesting realizado y lección principal"]}
+ ],
+ result:"El trading se convierte en un proceso estructurado de aprendizaje continuo. Cada día eliges si toca estudiar, hacer backtesting o journaling — no los tres a la vez."},
+
+{id:"h08", icon:"🇺🇸", name:"Inglés", mode:"modular",
+ goal:"Desarrollar la capacidad de comprender, hablar, leer y escribir en inglés hasta un nivel fluido y funcional.",
+ trigger:"Al iniciar el bloque de inglés, abro el material de estudio antes de abrir cualquier red social.",
+ pre:[
+   {title:"Preparación del entorno", steps:["Preparar la laptop o celular y una libreta exclusiva","Tener un lapicero y agua cerca","Colocar No molestar si voy a estudiar"]},
+   {title:"Inicio", steps:["Sentarme correctamente y abrir la libreta","Escribir la fecha y el objetivo de la sesión","Revisar durante un minuto el vocabulario del día anterior"]}
+ ],
+ modules:[
+   {id:"voc", icon:"📗", title:"Vocabulario", steps:["Buscar 10 palabras nuevas","Escribir cada palabra, su significado y pronunciación","Escribir una oración sencilla con cada palabra","Leerlas en voz alta y repetirlas","Intentar recordarlas sin mirar"]},
+   {id:"lis", icon:"🎧", title:"Listening", steps:["Buscar un audio o video adecuado a mi nivel","Escucharlo sin pausar la primera vez","Escucharlo de nuevo identificando palabras conocidas","Escribir las palabras nuevas","Escucharlo una tercera vez y verificar cuánto comprendí"]},
+   {id:"rea", icon:"📰", title:"Reading", steps:["Leer un texto corto sin traducir palabra por palabra","Subrayar palabras nuevas e identificar la idea principal","Escribir un pequeño resumen"]},
+   {id:"spe", icon:"🗣️", title:"Speaking", steps:["Leer el texto en voz alta y repetir frases completas","Practicar la pronunciación lentamente","Grabar mi voz y comparar con la original","Repetir corrigiendo errores"]},
+   {id:"wri", icon:"✍️", title:"Writing", steps:["Escribir 5 a 10 oraciones con el vocabulario nuevo","Revisar la gramática y corregir errores","Reescribir las oraciones correctamente"]},
+   {id:"con", icon:"💬", title:"Conversación", steps:["Hablar unos minutos con IA o con otra persona","Intentar responder sin traducir mentalmente","Utilizar las palabras aprendidas","Aceptar los errores como parte del aprendizaje"]}
+ ],
+ post:[
+   {title:"Repaso", steps:["Revisar las palabras aprendidas sin mirar","Leer nuevamente las oraciones","Repetir en voz alta el vocabulario más difícil"]},
+   {title:"Preparación de la siguiente sesión", steps:["Marcar dónde continuaré","Dejar la libreta lista","Guardar el material"]},
+   {title:"Registro y cierre", steps:["Registrar tiempo estudiado, palabras nuevas y principal dificultad","Guardar la libreta y cerrar las aplicaciones"]}
+ ],
+ result:"El inglés deja de ser una materia y se convierte en una herramienta diaria. Elige 2 o 3 destrezas por sesión — no hace falta cubrir las seis cada día."},
+
+{id:"h09", icon:"🔧", name:"Proyecto de mecatrónica", mode:"modular",
+ goal:"Avanzar de manera constante en la máscara inteligente para bomberos, sin depender de la motivación.",
+ trigger:"Al llegar el bloque semanal del proyecto, continúo exactamente donde terminé la última sesión.",
+ pre:[
+   {title:"Preparación del entorno", steps:["Ordenar el escritorio y encender la laptop","Tener el cuaderno del proyecto y un lapicero","Abrir Notion o donde llevo el proyecto y la carpeta correspondiente"]},
+   {title:"Inicio", steps:["Escribir la fecha y el objetivo de la sesión","Revisar la última tarea realizada y leer la siguiente pendiente","Definir un único objetivo para la sesión"]}
+ ],
+ modules:[
+   {id:"inv", icon:"🔎", title:"Investigación", steps:["Buscar información relacionada al objetivo del día","Leer la documentación y guardar fuentes importantes","Escribir un resumen con mis propias palabras","Anotar ideas nuevas y registrar dudas para después"]},
+   {id:"dis", icon:"✏️", title:"Diseño", steps:["Abrir el software correspondiente y revisar el diseño actual","Modificar solo el componente planificado","Guardar el archivo y registrar los cambios"]},
+   {id:"pro", icon:"💻", title:"Programación", steps:["Revisar el código existente","Programar una sola funcionalidad y probarla","Corregir errores y guardar el código"]},
+   {id:"ele", icon:"🔌", title:"Electrónica", steps:["Revisar el esquema electrónico y verificar conexiones","Revisar componentes","Actualizar la lista de materiales faltantes"]},
+   {id:"ia", icon:"🤖", title:"Inteligencia Artificial", steps:["Revisar el algoritmo e investigar mejoras","Documentar posibles implementaciones","Registrar pruebas futuras"]}
+ ],
+ post:[
+   {title:"Documentación", steps:["Escribir qué avancé hoy y qué aprendí","Escribir qué problemas encontré y cómo pienso resolverlos","Definir exactamente el siguiente paso"]},
+   {title:"Organización y registro", steps:["Guardar todos los archivos y organizar las carpetas","Registrar tiempo trabajado, área y avance realizado"]}
+ ],
+ result:"Cada sesión deja un avance medible en el área que elijas trabajar ese día — investigación, diseño, programación, electrónica o IA."},
+
+{id:"h10", icon:"🛡️", name:"Ser libre (pureza y dominio propio)", mode:"fixed",
+ goal:"Construir una vida de pureza, dominio propio e integridad, reemplazando la conducta de riesgo por acciones que fortalezcan mi carácter.",
+ trigger:"Se activa ante cualquier pensamiento, impulso, aburrimiento o situación de riesgo — especialmente estar solo en el cuarto.",
+ sections:[
+   {title:"Preparación diaria del entorno", steps:["Tender la cama al levantarme y mantener el cuarto ordenado","Mantener el escritorio limpio","Evitar permanecer acostado sin necesidad","Tener una lista visible de actividades útiles","Mantener el celular fuera de la cama","Evitar usar el celular con las luces apagadas","Revisar diariamente mis objetivos y propósito"]},
+   {title:"Prevención", steps:["Identificar si estoy entrando en un momento de riesgo","Preguntarme: ¿estoy aquí por propósito o por aburrimiento?","Abandonar la actividad si es aburrimiento","Alejarme físicamente de la cama si no es hora de dormir","Abrir mi lista de tareas y elegir una actividad útil"]},
+   {title:"Interrupción", steps:["Detenerme inmediatamente ante el impulso","Reconocer que apareció, sin justificarlo","Respirar profundamente y levantarme","Salir del cuarto si es posible","Caminar algunos minutos y beber un vaso de agua","Cambiar completamente de actividad"]},
+   {title:"Redirección", steps:["Leer algunos versículos de la Biblia","Hacer una oración breve","Continuar con una tarea pendiente o leer un libro","Estudiar inglés o hacer backtesting","Avanzar en el proyecto de mecatrónica","Hacer algunas flexiones o sentadillas","Ayudar en casa si hay algo por hacer"]},
+   {title:"Fortalecimiento y revisión", steps:["Cumplir el devocional y la oración","Entrenar y mantener horarios de sueño estables","Reducir el tiempo en TikTok","Revisar qué situaciones me hicieron más vulnerable hoy","Agradecer a Dios por la fortaleza recibida"]}
+ ],
+ result:"El dominio propio deja de depender de la fuerza de voluntad del momento y se apoya en un sistema de prevención, interrupción y redirección."},
+
+{id:"h11", icon:"🧴", name:"Higiene personal y skincare", mode:"modular",
+ goal:"Mantener una excelente higiene personal, cuidando el cuerpo que Dios me ha dado y proyectando una imagen limpia y profesional.",
+ trigger:"Mañana: al terminar de entrenar. Noche: después de sacar a los perros y antes de acostarme.",
+ pre:[
+   {title:"Preparación del entorno", steps:["Entrar al baño y encender la luz","Tener toalla limpia, cepillo y pasta dental","Tener jabón facial y corporal, shampoo y desodorante","Tener crema hidratante o sábila, peine y cortauñas"]}
+ ],
+ modules:[
+   {id:"am", icon:"🌤️", title:"Rutina de la mañana", steps:["Cepillar dientes superiores, inferiores y la lengua, enjuagar","Mojar el rostro y aplicar jabón facial, enjuagar y secar","Aplicar sábila o el producto correspondiente","Peinar el cabello y aplicar desodorante","Revisar limpieza de uñas, manos y orejas","Colocarme ropa limpia y revisar que los zapatos estén limpios"]},
+   {id:"pm", icon:"🌙", title:"Rutina de la noche", steps:["Lavarme las manos y cepillar nuevamente los dientes","Lavar el rostro nuevamente y secar","Aplicar sábila o crema hidratante","Revisar barba o vello facial si corresponde","Colocar ropa cómoda para dormir"]}
+ ],
+ post:[
+   {title:"Revisión semanal", steps:["Revisar el estado del cepillo dental","Revisar si necesito pasta, jabón, shampoo o desodorante","Cambiar la toalla cuando corresponda"]},
+   {title:"Registro", steps:["Marcar la rutina realizada como completada","Registrar si hice el skincare","Registrar observaciones si faltó algún producto"]}
+ ],
+ result:"La higiene deja de ser una obligación y se convierte en una expresión de orden, disciplina y respeto por uno mismo."},
+
+{id:"h12", icon:"📵", name:"Reducir el uso del celular", mode:"fixed",
+ goal:"Transformar el celular en una herramienta de trabajo, estudio y crecimiento, eliminando el consumo impulsivo.",
+ trigger:"Antes de desbloquear el celular me pregunto: ¿para qué lo voy a usar? Si no hay respuesta concreta, lo bloqueo de nuevo.",
+ sections:[
+   {title:"Preparación (una sola vez)", steps:["Cerrar sesión en cuentas innecesarias","Desactivar notificaciones innecesarias","Ocultar TikTok y redes en una carpeta secundaria","Configurar No molestar y activar el modo oscuro","Colocar un fondo de pantalla con mi propósito de vida","Dejar solo widgets útiles: calendario, hábitos, Biblia, tareas"]},
+   {title:"Antes de desbloquear", steps:["Tomar el celular y respirar unos segundos","Preguntarme: ¿para qué lo voy a usar?","Si no tengo motivo, bloquearlo nuevamente y continuar la actividad anterior"]},
+   {title:"Con propósito definido", steps:["Desbloquear y abrir directamente la aplicación necesaria","No abrir ninguna aplicación adicional","Completar la tarea y cerrar la aplicación","Bloquear nuevamente el celular"]},
+   {title:"Ante el impulso de redes sociales", steps:["Reconocer el impulso sin abrir la app de inmediato","Esperar unos segundos","Preguntarme si esto me acerca a mis objetivos","Si la respuesta es no, cerrar el celular y volver a la actividad"]},
+   {title:"Trabajo, estudio y noche", steps:["Durante el trabajo, usar el celular solo para podcasts, inglés o herramientas útiles","Durante el estudio, colocarlo boca abajo con No molestar","Antes de dormir, dejarlo solo para la alarma, lejos de la cama"]},
+   {title:"Revisión diaria", steps:["Pensar si utilicé el celular con propósito","Contar cuántas veces lo desbloqueé sin necesidad","Identificar qué aplicación me hizo perder más tiempo"]}
+ ],
+ result:"Cada desbloqueo se convierte en una decisión consciente. El celular pasa a ser una herramienta, no una fuente de distracción."},
+
+{id:"h13", icon:"🗓️", name:"Planificación y revisión del día", mode:"modular",
+ goal:"Vivir con intención, no por reacción — saber cada día qué haré, cuáles son mis prioridades y qué resultado espero.",
+ trigger:"Planificación: al terminar la rutina nocturna. Revisión: al terminar todas las actividades del día, antes de apagar la luz.",
+ pre:[
+   {title:"Preparación del entorno", steps:["Sentarme en el escritorio con cuaderno y lapicero","Tener el calendario o Notion y el Habit Tracker abiertos","Tener el celular en No molestar"]}
+ ],
+ modules:[
+   {id:"plan", icon:"🗓️", title:"Planificar mañana", steps:["Revisar el calendario del día siguiente (trabajo, bomberos, iglesia, inglés)","Escribir la tarea más importante y la segunda y tercera prioridad","Identificar qué tareas son opcionales y eliminar lo que no aporte","Asignar bloques para devocional, oración, entrenamiento, trading, inglés, lectura y mecatrónica","Asignar tiempo para descanso, familia y sacar a los perros","Preparar la ropa, la mochila y dejar todo listo para mañana"]},
+   {id:"rev", icon:"🔎", title:"Revisar el día", steps:["Abrir el Habit Tracker y revisar cada hábito","Marcar los hábitos completados y registrar los que faltaron","Preguntarme qué hice bien, qué puedo mejorar y qué me hizo perder tiempo","Escribir una lección aprendida y una gratitud del día","Soltar las preocupaciones y enfocarme en la siguiente jornada"]}
+ ],
+ post:[
+   {title:"Registro y cierre", steps:["Registrar el porcentaje de hábitos completados","Apagar la laptop, guardar la agenda y apagar las luces","Dejar solo la alarma activada"]}
+ ],
+ result:"Cada jornada comienza con claridad y termina con aprendizaje — este hábito es el sistema de control de todo el conjunto."},
+
+{id:"h14", icon:"😴", name:"Descanso y sueño", mode:"fixed",
+ goal:"Dormir con suficiente calidad para recuperar el cuerpo y mantener el rendimiento físico, mental y espiritual.",
+ trigger:"Al terminar la planificación del día siguiente, comienzo inmediatamente la rutina para dormir.",
+ sections:[
+   {title:"Preparación del entorno", steps:["Apagar la laptop y guardar el cuaderno","Apagar las luces del escritorio y bajar el brillo del cuarto","Colocar el celular solo con la alarma en No molestar","Dejar la botella de agua y la ropa lista para mañana"]},
+   {title:"Preparación mental y física", steps:["Recordar que el trabajo del día terminó","No comenzar nuevas tareas ni abrir redes sociales","Respirar profundamente y agradecer a Dios por el día","Ir al baño, cepillarme los dientes y aplicar el skincare","Revisar que la habitación esté ventilada"]},
+   {title:"Relajación y sueño", steps:["Subir a la cama y acomodar la almohada y las sábanas","Respirar lentamente evitando pensar en problemas","Anotar cualquier preocupación para resolver mañana","Hacer una oración breve y cerrar los ojos","Si no logro dormir: no tomar el celular, respirar y orar de nuevo"]},
+   {title:"Registro", steps:["Registrar la hora en que me acosté y en que dormí","Registrar la calidad del sueño y energía al despertar"]}
+ ],
+ result:"Dormir bien mejora la concentración, reduce la procrastinación y facilita levantarse temprano al día siguiente, cerrando el ciclo."},
+];
+
+/* ============ STATE ============ */
+function todayStr(offset=0){ const d=new Date(); d.setDate(d.getDate()+offset); return d.toISOString().slice(0,10); }
+let currentDay = todayStr();
+let dayData = {};
+let navStack = [{view:'home'}];
+
+function loadDay(day){
+  try{ const raw = localStorage.getItem('sop_day_'+day); return raw ? JSON.parse(raw) : {}; }
+  catch(e){ return {}; }
+}
+function saveDay(day, data){
+  try{ localStorage.setItem('sop_day_'+day, JSON.stringify(data)); }catch(e){}
+  pushToCloud();
+}
+
+/* ---- helpers: fixed vs modular ---- */
+function fixedFlat(h){ return h.sections.flatMap(s=>s.steps); }
+function preFlat(h){ return h.pre.flatMap(s=>s.steps); }
+function postFlat(h){ return h.post.flatMap(s=>s.steps); }
+
+function ensureRecord(h, data){
+  if(h.mode==='fixed'){
+    if(!data[h.id]) data[h.id] = new Array(fixedFlat(h).length).fill(false);
+    return data[h.id];
+  }
+  if(!data[h.id]) data[h.id] = {selected:[], confirmed:false, pre:new Array(preFlat(h).length).fill(false), post:new Array(postFlat(h).length).fill(false), modules:{}};
+  const rec = data[h.id];
+  if(!rec.selected) rec.selected = [];
+  if(rec.confirmed===undefined) rec.confirmed = false;
+  if(!rec.pre) rec.pre = new Array(preFlat(h).length).fill(false);
+  if(!rec.post) rec.post = new Array(postFlat(h).length).fill(false);
+  if(!rec.modules) rec.modules = {};
+  h.modules.forEach(m=>{ if(!rec.modules[m.id]) rec.modules[m.id] = new Array(m.steps.length).fill(false); });
+  return rec;
+}
+
+function habitTotalSteps(h, data){
+  if(h.mode==='fixed') return fixedFlat(h).length;
+  const rec = data[h.id];
+  const base = preFlat(h).length + postFlat(h).length;
+  const selected = rec ? (rec.selected||[]) : [];
+  const modLen = selected.reduce((sum,mid)=>{ const m=h.modules.find(x=>x.id===mid); return sum + (m?m.steps.length:0); },0);
+  return base + modLen;
+}
+function habitDoneSteps(h, data){
+  if(h.mode==='fixed'){ const arr = data[h.id]||[]; return arr.filter(Boolean).length; }
+  const rec = data[h.id];
+  if(!rec) return 0;
+  let c = (rec.pre||[]).filter(Boolean).length + (rec.post||[]).filter(Boolean).length;
+  (rec.selected||[]).forEach(mid=>{ const arr = (rec.modules||{})[mid]||[]; c += arr.filter(Boolean).length; });
+  return c;
+}
+function habitPct(hId, data){ const h=HABITS.find(x=>x.id===hId); const t=habitTotalSteps(h,data); const d=habitDoneSteps(h,data); return t? Math.round(d/t*100):0; }
+function overallPct(data){ let t=0,d=0; HABITS.forEach(h=>{ t+=habitTotalSteps(h,data); d+=habitDoneSteps(h,data); }); return t? Math.round(d/t*100):0; }
+function totalStepsToday(data){ let t=0,d=0; HABITS.forEach(h=>{ t+=habitTotalSteps(h,data); d+=habitDoneSteps(h,data); }); return {t,d}; }
+function bestWorstToday(data){
+  const withProgress = HABITS.map(h=>({h, p:habitPct(h.id,data)})).filter(x=>x.p>0);
+  const best = withProgress.length ? withProgress.reduce((a,b)=> b.p>a.p? b:a) : null;
+  const notDone = HABITS.map(h=>({h, p:habitPct(h.id,data)})).filter(x=>x.p<100);
+  const worst = notDone.length ? notDone.reduce((a,b)=> b.p<a.p? b:a) : null;
+  return {best, worst};
+}
+async function computeStreak(){
+  let streak=0;
+  for(let i=0;i<60;i++){
+    const d = todayStr(-i);
+    const dd = d===currentDay? dayData : loadDay(d);
+    const p = overallPct(dd);
+    if(p>=50){ streak++; } else { break; }
+  }
+  return streak;
+}
+
+/* ---- history series for charts (diario / semanal / mensual / anual) ---- */
+function dataAt(dateStr){ return dateStr===currentDay ? dayData : loadDay(dateStr); }
+
+function seriesDaily(pctFn, n=14){
+  const labels=[], vals=[];
+  for(let i=n-1;i>=0;i--){ const d=todayStr(-i); vals.push(pctFn(dataAt(d))); labels.push(d.slice(8,10)+'/'+d.slice(5,7)); }
+  return {labels, vals};
+}
+function seriesWeekly(pctFn, weeks=8){
+  const labels=[], vals=[];
+  for(let w=weeks-1; w>=0; w--){
+    let sum=0;
+    for(let d=0; d<7; d++){ sum += pctFn(dataAt(todayStr(-(w*7+d)))); }
+    vals.push(Math.round(sum/7));
+    labels.push(w===0?'Esta':('-'+w+'s'));
+  }
+  return {labels, vals};
+}
+function seriesMonthly(pctFn, months=6){
+  const labels=[], vals=[]; const now=new Date();
+  for(let m=months-1; m>=0; m--){
+    const dt = new Date(now.getFullYear(), now.getMonth()-m, 1);
+    const y=dt.getFullYear(), mo=dt.getMonth();
+    const isCurrent = (y===now.getFullYear() && mo===now.getMonth());
+    const daysInMonth = isCurrent ? now.getDate() : new Date(y, mo+1, 0).getDate();
+    let sum=0, count=0;
+    for(let day=1; day<=daysInMonth; day++){
+      const ds = `${y}-${String(mo+1).padStart(2,'0')}-${String(day).padStart(2,'0')}`;
+      sum += pctFn(dataAt(ds)); count++;
+    }
+    vals.push(count? Math.round(sum/count):0);
+    labels.push(dt.toLocaleDateString('es-PE',{month:'short'}).replace('.',''));
+  }
+  return {labels, vals};
+}
+function seriesYearly(pctFn, years=3){
+  const labels=[], vals=[]; const now=new Date();
+  for(let y=years-1; y>=0; y--){
+    const year = now.getFullYear()-y;
+    const isCurrent = year===now.getFullYear();
+    const endMonth = isCurrent? now.getMonth(): 11;
+    let sum=0, count=0;
+    for(let mo=0; mo<=endMonth; mo++){
+      const isCurMonth = isCurrent && mo===now.getMonth();
+      const daysInMonth = isCurMonth ? now.getDate() : new Date(year, mo+1, 0).getDate();
+      for(let day=1; day<=daysInMonth; day++){
+        const ds = `${year}-${String(mo+1).padStart(2,'0')}-${String(day).padStart(2,'0')}`;
+        sum += pctFn(dataAt(ds)); count++;
+      }
+    }
+    vals.push(count? Math.round(sum/count):0);
+    labels.push(String(year));
+  }
+  return {labels, vals};
+}
+function getSeries(period, pctFn){
+  if(period==='daily') return seriesDaily(pctFn);
+  if(period==='monthly') return seriesMonthly(pctFn);
+  if(period==='yearly') return seriesYearly(pctFn);
+  return seriesWeekly(pctFn);
+}
+let chartPeriods = {home:'weekly'};
+function setChartPeriod(scope, period){ chartPeriods[scope] = period; render(); }
+function chartBlockHTML(scope, title, pctFn){
+  const period = chartPeriods[scope] || 'weekly';
+  const series = getSeries(period, pctFn);
+  const avg = series.vals.length ? Math.round(series.vals.reduce((a,b)=>a+b,0)/series.vals.length) : 0;
+  const periods = [['daily','Diario'],['weekly','Semanal'],['monthly','Mensual'],['yearly','Anual']];
+  return `<div class="week-card">
+    <div class="hd"><span class="t">${title}</span><span class="avg font-mono">prom. ${avg}%</span></div>
+    <div class="period-tabs">${periods.map(([id,label])=>`<button class="ptab ${period===id?'active':''}" onclick="setChartPeriod('${scope}','${id}')">${label}</button>`).join('')}</div>
+    <div class="week-strip">${series.vals.map((v,i)=>`
+      <div class="day-col ${i===series.vals.length-1?'today':''}">
+        <div class="day-bar-track"><div class="day-bar-fill" style="height:${v}%"></div></div>
+        <div class="lbl">${series.labels[i]}</div>
+      </div>`).join('')}</div>
+  </div>`;
+}
+
+/* ---- coins & wallet ---- */
+const DEFAULT_REWARDS = [
+  {id:'r1', icon:'🎬', title:'Ver una película', cost:50},
+  {id:'r2', icon:'📱', title:'30 min en redes sociales', cost:15},
+  {id:'r3', icon:'🍕', title:'Antojo / snack favorito', cost:20},
+  {id:'r4', icon:'🎮', title:'30 min de videojuegos', cost:20},
+  {id:'r5', icon:'🛌', title:'Siesta extra', cost:10},
+  {id:'r6', icon:'🛍️', title:'Comprarme algo pequeño', cost:120},
+  {id:'r7', icon:'🎧', title:'Tarde libre de estudio', cost:80},
+];
+function loadWallet(){ try{ const raw=localStorage.getItem('sop_wallet'); return raw? JSON.parse(raw) : {spent:0, purchases:[]}; }catch(e){ return {spent:0, purchases:[]}; } }
+function saveWallet(w){ try{ localStorage.setItem('sop_wallet', JSON.stringify(w)); }catch(e){} pushToCloud(); }
+function loadCustomRewards(){ try{ const raw=localStorage.getItem('sop_rewards_custom'); return raw? JSON.parse(raw) : []; }catch(e){ return []; } }
+function saveCustomRewards(arr){ try{ localStorage.setItem('sop_rewards_custom', JSON.stringify(arr)); }catch(e){} pushToCloud(); }
+function allRewards(){ return [...DEFAULT_REWARDS, ...loadCustomRewards()]; }
+function totalCoinsEarnedEver(){
+  let total = 0;
+  for(let i=0;i<localStorage.length;i++){
+    const k = localStorage.key(i);
+    if(k && k.indexOf('sop_day_')===0){
+      const d = loadDay(k.slice('sop_day_'.length));
+      HABITS.forEach(h=>{ total += habitDoneSteps(h, d); });
+    }
+  }
+  return total;
+}
+function walletBalance(){ return totalCoinsEarnedEver() - (loadWallet().spent||0); }
+function buyReward(rewardId){
+  const reward = allRewards().find(r=>r.id===rewardId);
+  if(!reward) return;
+  if(walletBalance() < reward.cost) return;
+  const w = loadWallet();
+  w.spent = (w.spent||0) + reward.cost;
+  w.purchases = w.purchases || [];
+  w.purchases.unshift({title:reward.title, icon:reward.icon, cost:reward.cost, date:currentDay});
+  saveWallet(w);
+  showCoinToast(-reward.cost);
+  render();
+}
+function addCustomReward(){
+  const titleEl = document.getElementById('newRewardTitle');
+  const costEl = document.getElementById('newRewardCost');
+  const title = titleEl.value.trim();
+  const cost = parseInt(costEl.value, 10);
+  if(!title || !cost || cost<=0) return;
+  const arr = loadCustomRewards();
+  arr.push({id:'c'+Date.now(), icon:'🎁', title, cost});
+  saveCustomRewards(arr);
+  render();
+}
+function deleteCustomReward(id){
+  saveCustomRewards(loadCustomRewards().filter(r=>r.id!==id));
+  render();
+}
+function showCoinToast(delta){
+  if(!delta) return;
+  const el = document.createElement('div');
+  el.className = 'coin-toast' + (delta<0 ? ' neg' : '');
+  el.textContent = (delta>0?'+':'') + delta + ' 🪙';
+  document.body.appendChild(el);
+  requestAnimationFrame(()=>{ el.classList.add('show'); });
+  setTimeout(()=>{ el.classList.remove('show'); }, 700);
+  setTimeout(()=>{ el.remove(); }, 1000);
+}
+
+function ringSVG(pct, size, stroke, color){
+  const r=(size-stroke)/2, c=2*Math.PI*r, off=c-(pct/100)*c;
+  return `<svg width="${size}" height="${size}">
+    <circle cx="${size/2}" cy="${size/2}" r="${r}" fill="none" stroke="var(--line)" stroke-width="${stroke}"/>
+    <circle cx="${size/2}" cy="${size/2}" r="${r}" fill="none" stroke="${color}" stroke-width="${stroke}"
+      stroke-linecap="round" stroke-dasharray="${c}" stroke-dashoffset="${off}" style="transition:stroke-dashoffset .4s ease"/>
+  </svg>`;
+}
+
+/* ============ LOCK ============ */
+async function tryUnlock(){
+  const val = document.getElementById('pinInput').value.trim();
+  if(val === PIN){
+    const btn = document.getElementById('unlockBtn');
+    btn.disabled = true;
+    btn.textContent = 'Sincronizando…';
+    initCloud();
+    await pullFromCloud();
+    document.getElementById('lockScreen').style.display='none';
+    document.getElementById('appShell').style.display='block';
+    boot();
+  } else {
+    const inp = document.getElementById('pinInput');
+    inp.classList.remove('shake'); void inp.offsetWidth; inp.classList.add('shake');
+    document.getElementById('lockError').textContent = 'PIN incorrecto';
+    inp.value='';
+  }
+}
+document.addEventListener('DOMContentLoaded', ()=>{
+  const inp = document.getElementById('pinInput');
+  inp.addEventListener('keydown', e=>{ if(e.key==='Enter') tryUnlock(); });
+});
+
+/* ============ NAV ============ */
+async function render(){
+  const top = navStack[navStack.length-1];
+  document.getElementById('backBtn').className = 'icon-btn' + (navStack.length<=1 ? ' ghost':'');
+  const container = document.getElementById('screenContainer');
+  container.innerHTML = '';
+  const screen = document.createElement('div');
+  screen.className = 'screen';
+
+  if(top.view==='home'){
+    document.getElementById('topTitle').textContent='Panel principal';
+    screen.innerHTML = homeSkeletonHTML();
+    container.appendChild(screen);
+    screen.innerHTML = await homeHTML();
+    return;
+  } else if(top.view==='habit'){
+    const h=HABITS.find(x=>x.id===top.id);
+    document.getElementById('topTitle').textContent=h.name;
+    screen.innerHTML = habitHTML(h);
+  } else if(top.view==='backup'){
+    document.getElementById('topTitle').textContent='Respaldo y sincronización';
+    screen.innerHTML = backupHTML();
+  } else if(top.view==='wallet'){
+    document.getElementById('topTitle').textContent='Monedero';
+    screen.innerHTML = walletHTML();
+  }
+  container.appendChild(screen);
+}
+function showHome(){ navStack=[{view:'home'}]; render(); }
+function showHabit(id){ navStack.push({view:'habit', id}); render(); }
+function showBackup(){ navStack.push({view:'backup'}); render(); }
+function showWallet(){ navStack.push({view:'wallet'}); render(); }
+function goBack(){ if(navStack.length>1){ navStack.pop(); render(); } }
+
+/* ============ HOME (dashboard) ============ */
+function homeSkeletonHTML(){
+  const pct = overallPct(dayData);
+  const dateLabel = new Date().toLocaleDateString('es-PE',{weekday:'long', day:'numeric', month:'long'});
+  return `
+    <div class="home-date">${dateLabel}</div>
+    <div class="ring-card">
+      <div class="ring-wrap">${ringSVG(pct,100,10,'var(--wood)')}<div class="ring-center"><div class="num font-mono">${pct}%</div><div class="cap">Hoy</div></div></div>
+      <div class="ring-side"><h2>Panel del día</h2><p>Cargando estadísticas…</p></div>
+    </div>
+  `;
+}
+
+async function homeHTML(){
+  const pct = overallPct(dayData);
+  const dateLabel = new Date().toLocaleDateString('es-PE',{weekday:'long', day:'numeric', month:'long'});
+  const doneCount = HABITS.filter(h=>habitPct(h.id,dayData)===100).length;
+  const {t: totalSteps, d: doneSteps} = totalStepsToday(dayData);
+  const {best, worst} = bestWorstToday(dayData);
+  const streak = await computeStreak();
+  const balance = walletBalance();
+
+  return `
+    <div class="home-date">${dateLabel}</div>
+    <div class="ring-card">
+      <div class="ring-wrap">
+        ${ringSVG(pct,100,10,'var(--wood)')}
+        <div class="ring-center"><div class="num font-mono">${pct}%</div><div class="cap">Hoy</div></div>
+      </div>
+      <div class="ring-side">
+        <h2>Panel del día</h2>
+        <p>${doneCount}/${HABITS.length} hábitos completos · ${doneSteps}/${totalSteps} pasos marcados hoy.</p>
+      </div>
+    </div>
+
+    <div class="stat-grid">
+      <div class="stat-card"><div class="v">${streak}🔥</div><div class="l">días de racha (≥50%)</div></div>
+      <div class="stat-card"><div class="v" style="color:var(--coin);">${balance}🪙</div><div class="l">monedas disponibles</div></div>
+      <div class="stat-card wide">
+        <div><div class="l" style="margin-bottom:2px;">Destacado hoy</div><div class="v">${best ? best.h.icon+' '+best.h.name+' · '+best.p+'%' : 'Aún sin marcar nada'}</div></div>
+      </div>
+      <div class="stat-card wide">
+        <div><div class="l" style="margin-bottom:2px;">Necesita atención</div><div class="v">${worst ? worst.h.icon+' '+worst.h.name+' · '+worst.p+'%' : '¡Todo completo!'}</div></div>
+      </div>
+      <div class="stat-card wide" style="cursor:pointer;" onclick="showWallet()">
+        <div><div class="l" style="margin-bottom:2px;">🪙 Tu monedero</div><div class="v">${balance} monedas — ver tienda</div></div>
+        <div class="chev">›</div>
+      </div>
+    </div>
+
+    ${chartBlockHTML('home', 'Tu progreso general', data=>overallPct(data))}
+
+    <div class="section-label">Hábitos de hoy</div>
+    <div class="timeline">
+      ${HABITS.map((h,i)=>{
+        const p = habitPct(h.id, dayData);
+        const done = p===100, partial = p>0 && p<100;
+        const rec0 = dayData[h.id];
+        const modTag = h.mode==='modular' ? (rec0 && rec0.confirmed ? `<span class="modtag" style="background:var(--ok-soft);color:var(--ok);">confirmado</span>` : `<span class="modtag">elige</span>`) : '';
+        return `
+        <div class="tl-item" onclick="showHabit('${h.id}')">
+          <div class="tl-node-col">
+            <div class="tl-node ${done?'done':partial?'partial':''}">${done?'✓':(i+1)}</div>
+            <div class="tl-line ${done?'done':''}"></div>
+          </div>
+          <div class="tl-card ${done?'done':''}">
+            <span class="ic">${h.icon}</span>
+            <div class="txt">
+              <div class="name">${h.name} ${modTag}</div>
+              <div class="sub">${habitDoneSteps(h,dayData)}/${habitTotalSteps(h,dayData)} pasos · 🪙 ${habitDoneSteps(h,dayData)}</div>
+              <div class="tl-bar-track"><div class="tl-bar-fill" style="width:${p}%"></div></div>
+            </div>
+            <div class="pct font-mono">${p}%</div>
+          </div>
+        </div>`;
+      }).join('')}
+    </div>
+    <div class="footnote"><b>Regla del sistema:</b> nunca mide si fallaste o no. Mide si te estás convirtiendo en la persona que quieres ser.</div>
+  `;
+}
+
+/* ============ HABIT DETAIL ============ */
+function renderSectionsHTML(sections, arr, onClickBuilder){
+  let offset = 0;
+  return sections.map(sec=>{
+    const start = offset; offset += sec.steps.length;
+    const doneInSec = sec.steps.reduce((acc,_,i)=> acc + (arr[start+i]?1:0), 0);
+    const rows = sec.steps.map((s,i)=>{
+      const idx = start+i;
+      return `<div class="phase ${arr[idx]?'on':''}" onclick="${onClickBuilder(idx)}">
+        <div class="box">${arr[idx] ? '✓' : ''}</div>
+        <span class="name">${s}</span>
+      </div>`;
+    }).join('');
+    return `<div class="sec-block">
+      <div class="sec-title"><span class="t">${sec.title}</span><span class="c font-mono">${doneInSec}/${sec.steps.length}</span></div>
+      ${rows}
+    </div>`;
+  }).join('');
+}
+
+function habitHTML(h){
+  const pct = habitPct(h.id, dayData);
+  ensureRecord(h, dayData);
+
+  const headerHTML = `
+    <div class="sys-header">
+      <div class="eyebrow">${h.icon} ${currentDay}</div>
+      <h2>${h.name}</h2>
+      <p class="goal">${h.goal}</p>
+      <div class="trigger"><b>Disparador:</b> ${h.trigger}</div>
+      <div class="ring-row">
+        <div class="mini-ring">${ringSVG(pct,52,6,'var(--ok)')}<div class="n font-mono">${pct}%</div></div>
+        <div class="lbl">Progreso de hoy<b>${habitDoneSteps(h,dayData)} / ${habitTotalSteps(h,dayData)} pasos</b></div>
+      </div>
+    </div>
+    <div class="btn-row">
+      <button class="btn" onclick="markAll('${h.id}', true)">Marcar todo</button>
+      <button class="btn ghost" onclick="markAll('${h.id}', false)">Reiniciar</button>
+    </div>
+  `;
+
+  if(h.mode==='fixed'){
+    const arr = dayData[h.id];
+    return headerHTML + renderSectionsHTML(h.sections, arr, (idx)=>`toggleFixed('${h.id}', ${idx})`)
+      + `<div class="result-card"><b>Resultado esperado</b>${h.result}</div>`
+      + chartBlockHTML(h.id, 'Historial de "'+h.name+'"', data=>habitPct(h.id, data));
+  }
+
+  const rec = dayData[h.id];
+  const locked = !!rec.confirmed;
+
+  let modePickerInner;
+  if(!locked){
+    const chips = h.modules.map(m=>{
+      const arr = rec.modules[m.id];
+      const done = arr.filter(Boolean).length;
+      const sel = rec.selected.includes(m.id);
+      return `<div class="mode-chip ${sel?'selected':''}" onclick="toggleModuleSelect('${h.id}','${m.id}')">
+        <span class="ic">${m.icon}</span><span class="t">${m.title}</span>
+        ${done>0?`<span class="badge font-mono">${done}/${arr.length}</span>`:''}
+      </div>`;
+    }).join('');
+    const hasSel = rec.selected.length>0;
+    modePickerInner = `
+      <div class="mp-label">Tu enfoque de hoy</div>
+      <div class="mp-hint">Elige qué vas a hacer hoy y confirma. Al confirmar, las opciones que no elijas desaparecen hasta mañana.</div>
+      <div class="mode-chips">${chips}</div>
+      <button class="btn confirm-btn ${hasSel?'':'disabled'}" onclick="confirmSelection('${h.id}')">✅ Confirmar elección de hoy</button>
+      ${rec._warn ? `<div class="confirm-warn">Elige al menos una opción antes de confirmar.</div>` : ''}
+    `;
+  } else {
+    const tags = h.modules.filter(m=>rec.selected.includes(m.id)).map(m=>`<div class="mode-tag"><span class="ic">${m.icon}</span><span class="t">${m.title}</span></div>`).join('');
+    modePickerInner = `
+      <div class="mp-label">Tu enfoque de hoy</div>
+      <div class="locked-note">🔒 Elección confirmada — el resto de opciones quedó fuera de hoy.</div>
+      <div class="mode-chips">${tags || '<span style="font-size:12px;color:var(--muted);">Ninguna opción elegida.</span>'}</div>
+      <button class="link-btn" onclick="unlockSelection('${h.id}')">✏️ Cambiar elección de hoy</button>
+    `;
+  }
+
+  const preHTML = renderSectionsHTML(h.pre, rec.pre, (idx)=>`togglePre('${h.id}', ${idx})`);
+  const postHTML = renderSectionsHTML(h.post, rec.post, (idx)=>`togglePost('${h.id}', ${idx})`);
+  const modulesHTML = rec.selected.length
+    ? rec.selected.map(mid=>{
+        const m = h.modules.find(x=>x.id===mid);
+        const arr = rec.modules[mid];
+        const doneInSec = arr.filter(Boolean).length;
+        const rows = m.steps.map((s,i)=>`<div class="phase ${arr[i]?'on':''}" onclick="toggleModuleStep('${h.id}','${mid}',${i})"><div class="box">${arr[i]?'✓':''}</div><span class="name">${s}</span></div>`).join('');
+        return `<div class="sec-block"><div class="sec-title"><span class="t">${m.icon} ${m.title}</span><span class="c font-mono">${doneInSec}/${arr.length}</span></div>${rows}</div>`;
+      }).join('')
+    : `<div class="empty-modules">${locked ? 'No elegiste ninguna opción para hoy.' : 'Elige al menos una opción arriba para ver sus pasos de hoy.'}</div>`;
+
+  return headerHTML
+    + `<div class="mode-picker">${modePickerInner}</div>`
+    + preHTML + modulesHTML + postHTML
+    + `<div class="result-card"><b>Resultado esperado</b>${h.result}</div>`
+    + chartBlockHTML(h.id, 'Historial de "'+h.name+'"', data=>habitPct(h.id, data));
+}
+
+/* ============ ACTIONS ============ */
+function toggleFixed(hId, idx){
+  const h = HABITS.find(x=>x.id===hId);
+  const rec = ensureRecord(h, dayData);
+  rec[idx] = !rec[idx];
+  saveDay(currentDay, dayData);
+  showCoinToast(rec[idx] ? 1 : -1);
+  render();
+}
+function togglePre(hId, idx){
+  const h = HABITS.find(x=>x.id===hId);
+  const rec = ensureRecord(h, dayData);
+  rec.pre[idx] = !rec.pre[idx];
+  saveDay(currentDay, dayData);
+  showCoinToast(rec.pre[idx] ? 1 : -1);
+  render();
+}
+function togglePost(hId, idx){
+  const h = HABITS.find(x=>x.id===hId);
+  const rec = ensureRecord(h, dayData);
+  rec.post[idx] = !rec.post[idx];
+  saveDay(currentDay, dayData);
+  showCoinToast(rec.post[idx] ? 1 : -1);
+  render();
+}
+function toggleModuleStep(hId, mid, idx){
+  const h = HABITS.find(x=>x.id===hId);
+  const rec = ensureRecord(h, dayData);
+  rec.modules[mid][idx] = !rec.modules[mid][idx];
+  saveDay(currentDay, dayData);
+  showCoinToast(rec.modules[mid][idx] ? 1 : -1);
+  render();
+}
+function toggleModuleSelect(hId, mid){
+  const h = HABITS.find(x=>x.id===hId);
+  const rec = ensureRecord(h, dayData);
+  if(rec.confirmed) return;
+  const i = rec.selected.indexOf(mid);
+  if(i>=0) rec.selected.splice(i,1); else rec.selected.push(mid);
+  saveDay(currentDay, dayData);
+  render();
+}
+function confirmSelection(hId){
+  const h = HABITS.find(x=>x.id===hId);
+  const rec = ensureRecord(h, dayData);
+  if(!rec.selected || rec.selected.length===0){
+    rec._warn = true;
+    render();
+    return;
+  }
+  rec._warn = false;
+  rec.confirmed = true;
+  saveDay(currentDay, dayData);
+  render();
+}
+function unlockSelection(hId){
+  const h = HABITS.find(x=>x.id===hId);
+  const rec = ensureRecord(h, dayData);
+  rec.confirmed = false;
+  saveDay(currentDay, dayData);
+  render();
+}
+function markAll(hId, val){
+  const h = HABITS.find(x=>x.id===hId);
+  const rec = ensureRecord(h, dayData);
+  const before = habitDoneSteps(h, dayData);
+  if(h.mode==='fixed'){
+    dayData[h.id] = rec.map(()=>val);
+  } else {
+    rec.pre = rec.pre.map(()=>val);
+    rec.post = rec.post.map(()=>val);
+    (rec.selected||[]).forEach(mid=>{ rec.modules[mid] = rec.modules[mid].map(()=>val); });
+  }
+  saveDay(currentDay, dayData);
+  const after = habitDoneSteps(h, dayData);
+  showCoinToast(after - before);
+  render();
+}
+
+/* ============ WALLET / SHOP ============ */
+function walletHTML(){
+  const balance = walletBalance();
+  const wallet = loadWallet();
+  const custom = loadCustomRewards();
+  const rewards = allRewards();
+
+  const rewardCards = rewards.map(r=>{
+    const canAfford = balance >= r.cost;
+    const isCustom = custom.some(c=>c.id===r.id);
+    return `<div class="reward-card">
+      <span class="ic">${r.icon}</span>
+      <div class="txt"><div class="t">${r.title}</div><div class="cost">🪙 ${r.cost}</div></div>
+      <button class="buy-btn" ${canAfford?'':'disabled'} onclick="buyReward('${r.id}')">${canAfford?'Comprar':'Sin fondos'}</button>
+      ${isCustom?`<button class="del-btn" onclick="deleteCustomReward('${r.id}')">✕</button>`:''}
+    </div>`;
+  }).join('');
+
+  const purchases = (wallet.purchases||[]).slice(0,10);
+  const historyRows = purchases.length
+    ? purchases.map(p=>`<div class="row"><span>${p.icon} ${p.title}</span><span class="font-mono">-${p.cost} · ${p.date}</span></div>`).join('')
+    : `<div class="row"><span>Sin compras todavía.</span></div>`;
+
+  return `
+    <div class="wallet-hero">
+      <div class="coin-num">🪙 ${balance}</div>
+      <div class="coin-lbl">monedas disponibles</div>
+    </div>
+
+    <div class="section-label">Tienda de recompensas</div>
+    <div class="reward-grid">${rewardCards}</div>
+
+    <div class="add-reward-card">
+      <h3>+ Crear tu propia recompensa</h3>
+      <div class="add-reward-row">
+        <input id="newRewardTitle" type="text" placeholder="Ej. Tarde de series">
+        <input id="newRewardCost" type="number" min="1" placeholder="🪙">
+        <button onclick="addCustomReward()">Añadir</button>
+      </div>
+    </div>
+
+    <div class="section-label">Últimas compras</div>
+    <div class="backup-card purchase-log">${historyRows}</div>
+
+    <div class="footnote"><b>Cómo funciona:</b> cada paso que marcas como hecho te da 1 🪙. Si lo desmarcas, se descuenta. Úsalas para comprar tus propias recompensas — tú decides el precio.</div>
+  `;
+}
+
+/* ============ BACKUP / CROSS-DEVICE ============ */
+function collectExport(){
+  const out = {};
+  for(let i=0;i<localStorage.length;i++){
+    const k = localStorage.key(i);
+    if(k && k.indexOf('sop_')===0) out[k] = localStorage.getItem(k);
+  }
+  return JSON.stringify(out);
+}
+function backupHTML(){
+  const statusHTML = cloudEnabled
+    ? `<div class="backup-card">
+        <h3>☁️ Sincronización en la nube</h3>
+        <p style="color:var(--ok);">Conectada. Tus datos se guardan automáticamente y estarán disponibles en cualquier dispositivo donde abras esta página con tu mismo PIN.</p>
+        <div class="add-reward-row">
+          <button style="flex:1;" onclick="manualPull()">⬇️ Descargar de la nube</button>
+          <button style="flex:1;" onclick="manualPush()">⬆️ Subir a la nube</button>
+        </div>
+        <div id="syncMsg" style="font-size:11px;color:var(--wood);margin-top:8px;min-height:14px;"></div>
+      </div>`
+    : `<div class="backup-card">
+        <h3>☁️ Sincronización en la nube</h3>
+        <p>Aún no está configurada. Ahora mismo tus datos solo se guardan en este dispositivo. Pídele a Claude las instrucciones para conectar Firebase (gratis, toma unos minutos) y tener tus datos en todos tus dispositivos automáticamente.</p>
+      </div>`;
+  return `
+    ${statusHTML}
+    <div class="backup-card">
+      <h3>📤 Exportar mis datos</h3>
+      <p>Copia este texto y guárdalo (nota, WhatsApp a ti mismo, etc.) para llevarlo a otro dispositivo.</p>
+      <textarea class="backup-ta" id="exportArea" readonly>${collectExport()}</textarea>
+      <button class="btn" id="copyBtn" onclick="copyExport()" style="width:100%;">Copiar al portapapeles</button>
+    </div>
+    <div class="backup-card">
+      <h3>📥 Importar en este dispositivo</h3>
+      <p>Pega aquí el texto que exportaste desde otro dispositivo.</p>
+      <textarea class="backup-ta" id="importArea" placeholder="Pega el respaldo aquí..."></textarea>
+      <button class="btn" onclick="importData()" style="width:100%;">Importar y recargar</button>
+      <div id="importMsg"></div>
+    </div>
+    <div class="footnote"><b>Nota:</b> ${cloudEnabled ? 'La sincronización automática está activa — no necesitas exportar/importar salvo como respaldo extra.' : 'Mientras no conectes la nube, usa exportar/importar para mover tus datos manualmente entre dispositivos.'}</div>
+  `;
+}
+async function manualPull(){
+  const msg = document.getElementById('syncMsg');
+  msg.textContent = 'Descargando…';
+  await pullFromCloud();
+  msg.textContent = 'Listo. Recargando…';
+  setTimeout(()=>location.reload(), 600);
+}
+function manualPush(){
+  const msg = document.getElementById('syncMsg');
+  try{ cloudRef.set(collectAllLocal()); msg.textContent = 'Subido correctamente.'; }
+  catch(e){ msg.textContent = 'No se pudo subir. Revisa tu conexión.'; }
+}
+function copyExport(){
+  const ta = document.getElementById('exportArea');
+  ta.select();
+  try{ document.execCommand('copy'); }catch(e){}
+  if(navigator.clipboard){ navigator.clipboard.writeText(ta.value).catch(()=>{}); }
+  const btn = document.getElementById('copyBtn');
+  const old = btn.textContent;
+  btn.textContent = '¡Copiado!';
+  setTimeout(()=>{ btn.textContent = old; }, 1500);
+}
+function importData(){
+  const val = document.getElementById('importArea').value.trim();
+  const msg = document.getElementById('importMsg');
+  try{
+    const obj = JSON.parse(val);
+    let count = 0;
+    Object.keys(obj).forEach(k=>{ if(k.indexOf('sop_')===0){ localStorage.setItem(k, obj[k]); count++; } });
+    msg.textContent = count + ' registros importados. Recargando…';
+    setTimeout(()=>location.reload(), 900);
+  }catch(e){
+    msg.textContent = 'Ese texto no es un respaldo válido.';
+  }
+}
+
+/* ============ BOOT ============ */
+function boot(){
+  dayData = loadDay(currentDay);
+  render();
+}
+</script>
+</body>
+</html>
